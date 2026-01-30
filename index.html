@@ -1,0 +1,154 @@
+ <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام نداء مطاحن عدن - البث العالمي</title>
+    <style>
+        :root { --gold: #d4af37; --bg: #000; }
+        body { background: var(--bg); color: var(--gold); font-family: 'Arial', sans-serif; text-align: center; margin: 0; padding: 10px; overflow-x: hidden; }
+        
+        .glass-view {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 2px solid var(--gold);
+            border-radius: 20px;
+            margin-bottom: 15px;
+            height: 140px;
+            display: flex;
+            align-items: center;
+            position: relative;
+        }
+        
+        .container { max-width: 600px; margin: auto; background: #111; padding: 20px; border-radius: 25px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        canvas { width: 100%; height: 100%; display: block; }
+        textarea { width: 100%; height: 70px; background: #000; color: #fff; border: 1px solid var(--gold); border-radius: 12px; padding: 10px; text-align: right; font-size: 16px; margin-bottom: 10px; }
+        
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn { padding: 12px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-gold { background: var(--gold); color: #000; grid-column: span 2; font-size: 18px; }
+        .btn-dir { background: #333; color: #fff; border: 1px solid var(--gold); font-size: 20px; }
+        .btn-mic { background: #ff4444; color: #fff; }
+        .btn-mic.active { background: #28a745; box-shadow: 0 0 15px #28a745; }
+        
+        #pipVideo { width: 1px; height: 1px; position: absolute; opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h3 style="margin-top:0;">🎙️ مركز نداء مطاحن عدن - الإصدار الاحترافي</h3>
+        
+        <div class="glass-view">
+            <canvas id="mc" width="1200" height="150"></canvas>
+        </div>
+
+        <textarea id="ti" placeholder="اكتب التعميم هنا ليظهر في النافذة العائمة..."></textarea>
+        
+        <button class="btn btn-gold" onclick="startBroadcast()">🚀 تشغيل البث والنافذة العائمة</button>
+        
+        <div class="controls">
+            <button class="btn btn-dir" onclick="setDir('R')">➡️ يمين</button>
+            <button class="btn btn-dir" onclick="setDir('L')">⬅️ يسار</button>
+            <button class="btn btn-mic" id="mBtn" onclick="toggleMic()">🎤 نداء حي مباشر</button>
+            <button class="btn" style="background:#444; color:#fff;" onclick="window.location.reload()">🔄 تحديث</button>
+        </div>
+
+        <div style="margin-top:15px; font-size:14px; color:#888;">
+            الصدى القادم خلال: <span id="cd" style="color:var(--gold); font-weight:bold;">05:00</span>
+            | التكرار كل <input type="number" id="mi" value="5" style="width:35px; background:none; color:var(--gold); border:1px solid #444; text-align:center;"> دق
+        </div>
+    </div>
+
+    <video id="pipVideo" autoplay muted playsinline></video>
+
+    <script>
+        const canvas = document.getElementById('mc');
+        const ctx = canvas.getContext('2d');
+        const video = document.getElementById('pipVideo');
+        
+        let x = 1200, txt = "", isMic = false, tId, mStr, aCtx;
+        let direction = 'L';
+
+        function setDir(d) { direction = d; x = (d === 'L') ? 1200 : -500; }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let dTxt = isMic ? "⚠️ نداء حي مباشر من الإدارة..." : (txt || "نظام مطاحن عدن جاهز");
+            
+            ctx.font = "bold 85px Arial";
+            ctx.textAlign = "center";
+            ctx.lineWidth = 12;
+            ctx.strokeStyle = "#000000";
+            ctx.strokeText(dTxt, x, 100);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(dTxt, x, 100);
+
+            if (direction === 'L') {
+                x -= 8; if (x < -1200) x = canvas.width;
+            } else {
+                x += 8; if (x > 1200) x = -1000;
+            }
+            requestAnimationFrame(draw);
+        }
+        draw();
+
+        async function startBroadcast() {
+            txt = document.getElementById('ti').value;
+            if(!txt) { alert("يرجى كتابة نص أولاً"); return; }
+            
+            // تحويل حركة الكانفاس لتيار فيديو (Video Stream) لضمان عدم التوقف
+            const stream = canvas.captureStream(30);
+            video.srcObject = stream;
+            
+            try {
+                await video.play();
+                if (video.requestPictureInPicture) {
+                    await video.requestPictureInPicture(); // تشغيل النافذة العائمة فوراً
+                }
+            } catch (e) {
+                alert("تنبيه: اضغط على زر 'بدء البث' مرة أخرى لتفعيل النافذة العائمة.");
+            }
+            runTimer();
+        }
+
+        async function toggleMic() {
+            const b = document.getElementById('mBtn');
+            if (!isMic) {
+                try {
+                    mStr = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    aCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const s = aCtx.createMediaStreamSource(mStr);
+                    const g = aCtx.createGain(); g.gain.value = 4.0;
+                    s.connect(g); g.connect(aCtx.destination);
+                    isMic = true; b.classList.add('active'); b.innerText = "🔴 النداء نشط";
+                } catch (e) { alert("الميكروفون يحتاج لرابط HTTPS ليعمل."); }
+            } else {
+                if(mStr) mStr.getTracks().forEach(t => t.stop());
+                if(aCtx) aCtx.close();
+                isMic = false; b.classList.remove('active'); b.innerText = "🎤 نداء حي";
+            }
+        }
+
+        function runTimer() {
+            speak();
+            let s = parseInt(document.getElementById('mi').value) * 60;
+            clearInterval(tId);
+            tId = setInterval(() => {
+                s--;
+                let m = Math.floor(s/60), sec = s%60;
+                document.getElementById('cd').innerText = `${m}:${sec < 10 ? '0'+sec : sec}`;
+                if(s <= 0) { speak(); s = parseInt(document.getElementById('mi').value) * 60; }
+            }, 1000);
+        }
+
+        function speak() {
+            window.speechSynthesis.cancel();
+            const m = new SpeechSynthesisUtterance(txt);
+            m.lang = 'ar-SA';
+            window.speechSynthesis.speak(m);
+        }
+    </script>
+</body>
+</html>
