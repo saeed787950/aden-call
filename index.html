@@ -1,154 +1,123 @@
+ 
  <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام نداء مطاحن عدن - البث العالمي</title>
+    <title>نظام مطاحن عدن - v66 النهائي</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <style>
-        :root { --gold: #d4af37; --bg: #000; }
-        body { background: var(--bg); color: var(--gold); font-family: 'Arial', sans-serif; text-align: center; margin: 0; padding: 10px; overflow-x: hidden; }
-        
-        .glass-view {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            border: 2px solid var(--gold);
-            border-radius: 20px;
-            margin-bottom: 15px;
-            height: 140px;
-            display: flex;
-            align-items: center;
-            position: relative;
-        }
-        
-        .container { max-width: 600px; margin: auto; background: #111; padding: 20px; border-radius: 25px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        canvas { width: 100%; height: 100%; display: block; }
-        textarea { width: 100%; height: 70px; background: #000; color: #fff; border: 1px solid var(--gold); border-radius: 12px; padding: 10px; text-align: right; font-size: 16px; margin-bottom: 10px; }
-        
-        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .btn { padding: 12px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; }
-        .btn-gold { background: var(--gold); color: #000; grid-column: span 2; font-size: 18px; }
-        .btn-dir { background: #333; color: #fff; border: 1px solid var(--gold); font-size: 20px; }
-        .btn-mic { background: #ff4444; color: #fff; }
-        .btn-mic.active { background: #28a745; box-shadow: 0 0 15px #28a745; }
-        
-        #pipVideo { width: 1px; height: 1px; position: absolute; opacity: 0; pointer-events: none; }
+        body { background: #000; color: #d4af37; font-family: Arial; text-align: center; margin: 0; padding: 10px; }
+        .box { max-width: 500px; margin: auto; border: 2px solid #d4af37; padding: 15px; border-radius: 20px; background: #111; }
+        .timer-view { font-size: 3rem; color: #ff4444; background: #222; margin: 10px 0; border-radius: 15px; font-family: monospace; border: 1px solid #444; }
+        textarea { width: 92%; height: 60px; font-size: 1.4rem; text-align: right; border-radius: 10px; padding: 10px; background: #1a1a1a; color: #fff; border: 1px solid #d4af37; }
+        .scroll-controls { display: flex; justify-content: center; gap: 20px; margin: 10px 0; }
+        .arrow-btn { background: #d4af37; color: #000; font-size: 2rem; padding: 10px 40px; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; }
+        .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        button { padding: 18px; cursor: pointer; border-radius: 12px; border: none; font-weight: bold; font-size: 1.1rem; }
+        .btn-pip { background: #e67e22; color: #fff; grid-column: span 2; font-size: 1.3rem; border: 2px solid #fff; }
+        .btn-start { background: #27ae60; color: #fff; grid-column: span 2; font-size: 1.5rem; }
+        .btn-stop { background: #c0392b; color: #fff; grid-column: span 2; font-size: 1.5rem; }
+        canvas, video { display: none; }
     </style>
 </head>
 <body>
 
-    <div class="container">
-        <h3 style="margin-top:0;">🎙️ مركز نداء مطاحن عدن - الإصدار الاحترافي</h3>
-        
-        <div class="glass-view">
-            <canvas id="mc" width="1200" height="150"></canvas>
-        </div>
-
-        <textarea id="ti" placeholder="اكتب التعميم هنا ليظهر في النافذة العائمة..."></textarea>
-        
-        <button class="btn btn-gold" onclick="startBroadcast()">🚀 تشغيل البث والنافذة العائمة</button>
-        
-        <div class="controls">
-            <button class="btn btn-dir" onclick="setDir('R')">➡️ يمين</button>
-            <button class="btn btn-dir" onclick="setDir('L')">⬅️ يسار</button>
-            <button class="btn btn-mic" id="mBtn" onclick="toggleMic()">🎤 نداء حي مباشر</button>
-            <button class="btn" style="background:#444; color:#fff;" onclick="window.location.reload()">🔄 تحديث</button>
-        </div>
-
-        <div style="margin-top:15px; font-size:14px; color:#888;">
-            الصدى القادم خلال: <span id="cd" style="color:var(--gold); font-weight:bold;">05:00</span>
-            | التكرار كل <input type="number" id="mi" value="5" style="width:35px; background:none; color:var(--gold); border:1px solid #444; text-align:center;"> دق
-        </div>
+<div class="box">
+    <h3 style="margin-top:0; font-size: 0.9rem;">السلام عليكم ...الشركة اليمنية للمطاحن وصوامع الغلال -عدن .....قسم المبيعات ترحب بكم</h3>
+    
+    <div class="timer-view" id="timer">00:00</div>
+    <textarea id="nameInp" placeholder="أدخل اسم السائق هنا..."></textarea>
+    
+    <div class="scroll-controls">
+        <button class="arrow-btn" onclick="setDirection('right')">⇨</button>
+        <button class="arrow-btn" onclick="setDirection('left')">⇦</button>
     </div>
 
-    <video id="pipVideo" autoplay muted playsinline></video>
+    <div class="btns">
+        <button class="btn-pip" id="pipBtn" onclick="startStablePip()">📺 تشغيل شاشة العرض (مرة واحدة)</button>
+        <button style="background:#3498db; color:#fff;" onclick="activateMic()">🎤 تفعيل المايك</button>
+        <button class="btn-start" onclick="runApp()">🚀 إرسال وتحديث النداء</button>
+        <button class="btn-stop" onclick="stopEverything()">🛑 إيقاف كلي (ترحيب صامت)</button>
+    </div>
+</div>
 
-    <script>
-        const canvas = document.getElementById('mc');
-        const ctx = canvas.getContext('2d');
-        const video = document.getElementById('pipVideo');
-        
-        let x = 1200, txt = "", isMic = false, tId, mStr, aCtx;
-        let direction = 'L';
+<canvas id="pipCanvas" width="1200" height="200"></canvas>
+<video id="pipVideo" autoplay muted playsinline></video>
 
-        function setDir(d) { direction = d; x = (d === 'L') ? 1200 : -500; }
+<script>
+const config = { databaseURL: "https://millidentitysystem-default-rtdb.firebaseio.com/" };
+if (!firebase.apps.length) firebase.initializeApp(config);
+const db = firebase.database().ref("ADEN_V66_SILENT_WELCOME");
 
-        function draw() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            let dTxt = isMic ? "⚠️ نداء حي مباشر من الإدارة..." : (txt || "نظام مطاحن عدن جاهز");
-            
-            ctx.font = "bold 85px Arial";
-            ctx.textAlign = "center";
-            ctx.lineWidth = 12;
-            ctx.strokeStyle = "#000000";
-            ctx.strokeText(dTxt, x, 100);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillText(dTxt, x, 100);
+const welcomeMsg = "السلام عليكم ...الشركة اليمنية للمطاحن وصوامع الغلال -عدن .....قسم المبيعات ترحب بكم";
+let currentMsg = welcomeMsg;
+let xPos = 1200;
+let scrollSpeed = -2;
+let appTimer;
 
-            if (direction === 'L') {
-                x -= 8; if (x < -1200) x = canvas.width;
-            } else {
-                x += 8; if (x > 1200) x = -1000;
-            }
-            requestAnimationFrame(draw);
+function startStablePip() {
+    const canv = document.getElementById('pipCanvas');
+    const vid = document.getElementById('pipVideo');
+    const ctx = canv.getContext('2d');
+    setInterval(() => {
+        ctx.fillStyle = "#000"; 
+        ctx.fillRect(0, 0, canv.width, canv.height);
+        ctx.fillStyle = "#d4af37"; 
+        ctx.font = "bold 70px Arial";
+        ctx.textAlign = "left";
+        ctx.fillText(currentMsg, xPos, 125);
+        xPos += scrollSpeed;
+        let textWidth = ctx.measureText(currentMsg).width;
+        if (scrollSpeed < 0 && xPos < -textWidth) xPos = canv.width; 
+        if (scrollSpeed > 0 && xPos > canv.width) xPos = -textWidth;
+    }, 25);
+    vid.srcObject = canv.captureStream(60);
+    vid.play().then(() => vid.requestPictureInPicture());
+}
+
+db.on('value', snap => {
+    const data = snap.val();
+    if (data && data.status === "on") {
+        currentMsg = data.msg;
+        if (currentMsg !== welcomeMsg) {
+            speak(data.msg);
         }
-        draw();
+    } else {
+        currentMsg = welcomeMsg;
+        window.speechSynthesis.cancel(); // إيقاف الصوت فوراً عند الإيقاف
+    }
+});
 
-        async function startBroadcast() {
-            txt = document.getElementById('ti').value;
-            if(!txt) { alert("يرجى كتابة نص أولاً"); return; }
-            
-            // تحويل حركة الكانفاس لتيار فيديو (Video Stream) لضمان عدم التوقف
-            const stream = canvas.captureStream(30);
-            video.srcObject = stream;
-            
-            try {
-                await video.play();
-                if (video.requestPictureInPicture) {
-                    await video.requestPictureInPicture(); // تشغيل النافذة العائمة فوراً
-                }
-            } catch (e) {
-                alert("تنبيه: اضغط على زر 'بدء البث' مرة أخرى لتفعيل النافذة العائمة.");
-            }
-            runTimer();
-        }
+function runApp() {
+    const msg = document.getElementById('nameInp').value || "نداء مبيعات";
+    db.set({ msg: msg, status: "on", time: Date.now() });
+    let sec = 60;
+    clearInterval(appTimer);
+    appTimer = setInterval(() => {
+        sec--;
+        document.getElementById('timer').innerText = `00:${sec < 10 ? '0'+sec : sec}`;
+        if (sec <= 0) { db.set({ msg: msg, status: "on", time: Date.now() }); sec = 60; }
+    }, 1000);
+}
 
-        async function toggleMic() {
-            const b = document.getElementById('mBtn');
-            if (!isMic) {
-                try {
-                    mStr = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    aCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    const s = aCtx.createMediaStreamSource(mStr);
-                    const g = aCtx.createGain(); g.gain.value = 4.0;
-                    s.connect(g); g.connect(aCtx.destination);
-                    isMic = true; b.classList.add('active'); b.innerText = "🔴 النداء نشط";
-                } catch (e) { alert("الميكروفون يحتاج لرابط HTTPS ليعمل."); }
-            } else {
-                if(mStr) mStr.getTracks().forEach(t => t.stop());
-                if(aCtx) aCtx.close();
-                isMic = false; b.classList.remove('active'); b.innerText = "🎤 نداء حي";
-            }
-        }
+function stopEverything() {
+    clearInterval(appTimer);
+    window.speechSynthesis.cancel();
+    db.set({ status: "off" });
+    document.getElementById('timer').innerText = "00:00";
+    currentMsg = welcomeMsg;
+}
 
-        function runTimer() {
-            speak();
-            let s = parseInt(document.getElementById('mi').value) * 60;
-            clearInterval(tId);
-            tId = setInterval(() => {
-                s--;
-                let m = Math.floor(s/60), sec = s%60;
-                document.getElementById('cd').innerText = `${m}:${sec < 10 ? '0'+sec : sec}`;
-                if(s <= 0) { speak(); s = parseInt(document.getElementById('mi').value) * 60; }
-            }, 1000);
-        }
+function speak(t) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'ar-SA';
+    window.speechSynthesis.speak(u);
+}
 
-        function speak() {
-            window.speechSynthesis.cancel();
-            const m = new SpeechSynthesisUtterance(txt);
-            m.lang = 'ar-SA';
-            window.speechSynthesis.speak(m);
-        }
-    </script>
+async function activateMic() { try { await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) {} }
+function setDirection(dir) { scrollSpeed = (dir === 'right') ? 2 : -2; }
+</script>
 </body>
 </html>
